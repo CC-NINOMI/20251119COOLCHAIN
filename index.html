@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>乾式螺旋真空預冷機 - 互動原理與試算</title>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --secondary-color: #6c757d;
+            --accent-color: #28a745;
+            --bg-color: #f8f9fa;
+            --panel-bg: #ffffff;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: "Microsoft JhengHei", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        /* Grid Layout */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Card Styles */
+        .card {
+            background: var(--panel-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        h2 {
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+            margin-top: 0;
+            font-size: 1.4em;
+            color: #444;
+        }
+
+        /* Animation Canvas Area */
+        #systemCanvas {
+            width: 100%;
+            height: 450px;
+            background: #1e293b;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .legend {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+            font-size: 0.9em;
+            justify-content: center;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        /* Calculator Styles */
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        .result-box {
+            margin-top: 20px;
+            background-color: #e9ecef;
+            padding: 15px;
+            border-radius: 6px;
+        }
+
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #dcdcdc;
+            padding-bottom: 5px;
+        }
+
+        .result-value {
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        /* Tooltip Overlay */
+        .canvas-container {
+            position: relative;
+        }
+        
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 0.9em;
+            pointer-events: none;
+            display: none;
+            z-index: 10;
+        }
+
+        .info-text {
+            line-height: 1.6;
+            color: #555;
+        }
+
+        .highlight {
+            color: #d63031;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>使用乾式螺旋真空泵的真空預冷機</h1>
+        <div class="subtitle">變螺距螺旋壓縮原理 × 滷水冷凝系統整合示範</div>
+    </header>
+
+    <div class="main-grid">
+        <!-- Left Column: Visualization -->
+        <div class="visualization-col">
+            <div class="card">
+                <h2>系統運作互動圖</h2>
+                <div class="canvas-container">
+                    <canvas id="systemCanvas"></canvas>
+                    <div id="canvasTooltip" class="tooltip"></div>
+                </div>
+                <div class="legend">
+                    <div class="legend-item"><div class="dot" style="background:#FFF"></div> 水氣/空氣</div>
+                    <div class="legend-item"><div class="dot" style="background:#00d2ff"></div> 液態滷水(冷)</div>
+                    <div class="legend-item"><div class="dot" style="background:#ff6b6b"></div> 滷水(吸熱後)</div>
+                </div>
+                <p style="text-align: center; font-size: 0.9em; color: #888; margin-top: 10px;">(將滑鼠移至圖中各元件可查看詳細說明)</p>
+            </div>
+
+            <div class="card">
+                <h2>乾式螺旋泵原理說明</h2>
+                <p class="info-text">
+                    圖中右下方的<strong>乾式螺旋真空泵</strong>是系統的核心心臟。
+                </p>
+                <ul class="info-text">
+                    <li><strong>雙螺桿結構：</strong>兩根螺桿反向旋轉，互不接觸，無需油潤滑（故稱乾式），避免油氣污染農產品。</li>
+                    <li><strong>變螺距設計（Variable Pitch）：</strong>請觀察動畫中的螺桿，<span class="highlight">右側進氣端螺距較大（容積大），左側排氣端螺距逐漸變小</span>。</li>
+                    <li><strong>壓縮原理：</strong>氣體從右側被吸入，隨著螺桿旋轉被推向左側。因為空間由大變小，氣體被物理壓縮，壓力升高，最終排向大氣。</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Right Column: Calculator & Logic -->
+        <div class="logic-col">
+            <div class="card">
+                <h2>系統流程解析</h2>
+                <div class="info-text">
+                    <ol>
+                        <li><strong>真空預冷槽 (左上)：</strong> 放置剛採收的蔬菜。壓力降低時，水分沸騰蒸發帶走熱量。</li>
+                        <li><strong>管路傳輸：</strong> 水汽順著管路向下流動。</li>
+                        <li><strong>滷水式水汽凝結器 (中間)：</strong> 
+                            <br>由<strong>滷水機組 (右上)</strong> 製造低溫滷水，通入凝結器盤管。
+                            <br>功能：捕捉大量水汽凝結成水，大幅減少氣體體積，保護後端真空泵並提升效率。
+                        </li>
+                        <li><strong>乾式螺旋真空泵 (右下)：</strong> 
+                            <br>抽除剩餘的不凝結氣體，維持系統高真空狀態。
+                        </li>
+                    </ol>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>預冷效能試算</h2>
+                <div class="input-group">
+                    <label for="weight">蔬菜重量 (kg)</label>
+                    <input type="number" id="weight" value="500" placeholder="例如: 500">
+                </div>
+                <div class="input-group">
+                    <label for="tempStart">初始溫度 (°C)</label>
+                    <input type="number" id="tempStart" value="30" placeholder="例如: 30">
+                </div>
+                <div class="input-group">
+                    <label for="tempEnd">目標溫度 (°C)</label>
+                    <input type="number" id="tempEnd" value="4" placeholder="例如: 4">
+                </div>
+                <button onclick="calculate()">開始計算</button>
+
+                <div class="result-box" id="resultBox" style="display:none;">
+                    <div class="result-item">
+                        <span>需移除熱量：</span>
+                        <span class="result-value" id="heatLoad">0 kcal</span>
+                    </div>
+                    <div class="result-item">
+                        <span>理論水分蒸發量：</span>
+                        <span class="result-value" id="waterLoss">0 kg</span>
+                    </div>
+                    <div class="result-item">
+                        <span>重量損失率：</span>
+                        <span class="result-value" id="weightLossPct">0 %</span>
+                    </div>
+                    <div style="font-size: 0.8em; color: #666; margin-top: 10px;">
+                        *估算值：假設蔬菜比熱約 0.95 kcal/kg°C，水汽化潛熱約 580 kcal/kg。實際情況視設備效率而定。
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* --- 1. Canvas Animation Logic --- */
+    const canvas = document.getElementById('systemCanvas');
+    const ctx = canvas.getContext('2d');
+    const tooltip = document.getElementById('canvasTooltip');
+
+    let width, height;
+    
+    // Scaling for high DPI displays
+    function resize() {
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * 2;
+        canvas.height = rect.height * 2;
+        width = canvas.width;
+        height = canvas.height;
+        ctx.scale(2, 2);
+        width /= 2;
+        height /= 2;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Animation state
+    let time = 0;
+    const particles = []; // Air particles
+    const brineParticles = []; // Brine flow
+
+    // System Components Coordinates (Simplified layout)
+    const pos = {
+        chamber: { x: 100, y: 100, w: 120, h: 120, label: "真空預冷槽" },
+        condenser: { x: 300, y: 250, w: 100, h: 140, label: "滷水凝結器" },
+        pump: { x: 550, y: 350, w: 200, h: 80, label: "乾式螺旋真空泵" },
+        chiller: { x: 550, y: 100, w: 140, h: 100, label: "滷水機組(滷水室)" },
+        outlet: { x: 800, y: 390 }
+    };
+
+    // Initialize Particles
+    function initParticles() {
+        // Air/Vapor particles
+        for(let i=0; i<30; i++) {
+            particles.push({
+                x: pos.chamber.x + Math.random()*pos.chamber.w,
+                y: pos.chamber.y + Math.random()*pos.chamber.h,
+                stage: 0, // 0:Chamber, 1:Pipe to Cond, 2:Condenser, 3:Pipe to Pump, 4:Pump, 5:Out
+                offset: Math.random() * 20
+            });
+        }
+        // Brine particles
+        for(let i=0; i<20; i++) {
+            brineParticles.push({
+                pathOffset: Math.random(), // 0 to 1 along the loop
+                type: 'cold'
+            });
+        }
+    }
+    initParticles();
+
+    function drawBox(obj, color, text) {
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(obj.x, obj.y, obj.w, obj.h, 10);
+        ctx.fill();
+        ctx.stroke();
+        
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 14px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(text, obj.x + obj.w/2, obj.y - 10);
+    }
+
+    function drawPipe(x1, y1, x2, y2, width=15, color='#556') {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+    }
+
+    // Special drawing for Screw Pump (Variable Pitch)
+    function drawScrewPump(x, y, w, h) {
+        // Housing
+        ctx.fillStyle = '#445';
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 5);
+        ctx.fill();
+
+        // Draw two screws
+        const screwHeight = h/2 - 10;
+        const centerY = y + h/2;
+        
+        // Clip region for screws
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x+10, y+5, w-20, h-10);
+        ctx.clip();
+
+        ctx.strokeStyle = '#aab';
+        ctx.lineWidth = 2;
+
+        // Visualizing Variable Pitch: Right (Large) -> Left (Small)
+        // We draw sine waves where frequency increases as X goes left
+        for (let offset = -1; offset <= 1; offset+=2) {
+            ctx.beginPath();
+            let sy = centerY + offset * (screwHeight/2);
+            for (let px = 0; px < w-20; px+=2) {
+                // Normalize X (0 at right, 1 at left for frequency calc)
+                // Actually, Left is Outlet, Right is Inlet.
+                // Request: Right side gap is large, gradually becomes small towards left.
+                
+                // Let's map actual canvas X to a parameter t (0 to 1)
+                // Screw starts at x+10, ends at x+w-10
+                let localX = px; 
+                let t = localX / (w-20); // 0 (Left) to 1 (Right)
+                
+                // Frequency: Low at Right (t=1), High at Left (t=0)
+                // We need a function Phase(x). Frequency = d(Phase)/dx.
+                // Let Pitch(x) be large at Right.
+                
+                // Simpler visual trick: 
+                // x_pos = Canvas coordinate
+                // The input says: Right (Inlet) = Large Gap. Left (Outlet) = Small Gap.
+                // So as we go Right -> Left, frequency increases.
+                
+                // Parametric X for wave:
+                // We iterate visual pixel x from right to left
+                let distFromRight = (w-20) - px;
+                
+                // Non-linear phase to create variable pitch
+                // Phase grows faster as we go left (distFromRight increases)
+                let phase = (distFromRight * 0.1) + (distFromRight * distFromRight * 0.0005);
+                
+                // Add rotation animation
+                let rot = time * 0.2 * offset; 
+                
+                let waveY = Math.sin(phase + rot) * (screwHeight/2);
+                
+                // Draw top and bottom lines of screw thread
+                if (px===0) ctx.moveTo(x + w - 10 - px, sy + waveY);
+                else ctx.lineTo(x + w - 10 - px, sy + waveY);
+            }
+            ctx.stroke();
+        }
+        ctx.restore();
+
+        // Labels
+        ctx.fillStyle = '#fff';
+        ctx.font = '12px Arial';
+        ctx.fillText("排氣 (小螺距)", x, y + h + 20);
+        ctx.fillText("進氣 (大螺距)", x + w, y + h + 20);
+    }
+
+    // Main Animation Loop
+    function animate() {
+        ctx.clearRect(0, 0, width, height);
+        time++;
+
+        // 1. Draw Connections (Pipes)
+        // Chamber to Condenser
+        drawPipe(pos.chamber.x + pos.chamber.w/2, pos.chamber.y + pos.chamber.h, 
+                 pos.condenser.x + pos.condenser.w/2, pos.condenser.y, 20, '#667');
+        
+        // Condenser to Pump (Vacuum line)
+        // Pipe exits condenser top-right and goes to pump right (inlet)
+        ctx.strokeStyle = '#667';
+        ctx.lineWidth = 20;
+        ctx.beginPath();
+        ctx.moveTo(pos.condenser.x + pos.condenser.w, pos.condenser.y + 30);
+        ctx.lineTo(pos.pump.x + pos.pump.w, pos.condenser.y + 30); // Horizontal to right
+        ctx.lineTo(pos.pump.x + pos.pump.w, pos.pump.y + 40); // Down to pump inlet
+        ctx.stroke();
+
+        // Pump Outlet (Left side) to Atmosphere
+        drawPipe(pos.pump.x, pos.pump.y + 40, pos.pump.x - 50, pos.pump.y + 40, 15, '#444');
+
+        // Brine Loop (Chiller <-> Condenser)
+        ctx.strokeStyle = '#3498db'; // Blue pipe
+        ctx.lineWidth = 8;
+        // Supply (Cold)
+        ctx.beginPath();
+        ctx.moveTo(pos.chiller.x + 20, pos.chiller.y + pos.chiller.h);
+        ctx.lineTo(pos.chiller.x + 20, pos.condenser.y + 50);
+        ctx.lineTo(pos.condenser.x + pos.condenser.w, pos.condenser.y + 50);
+        ctx.stroke();
+        // Return (Warm)
+        ctx.strokeStyle = '#e74c3c'; // Red tint pipe
+        ctx.beginPath();
+        ctx.moveTo(pos.condenser.x + pos.condenser.w, pos.condenser.y + 100);
+        ctx.lineTo(pos.chiller.x + 100, pos.condenser.y + 100);
+        ctx.lineTo(pos.chiller.x + 100, pos.chiller.y + pos.chiller.h);
+        ctx.stroke();
+
+
+        // 2. Draw Components
+        // Chamber
+        drawBox(pos.chamber, '#2ecc71', "真空預冷槽");
+        // Vegetables
+        ctx.fillStyle = '#27ae60';
+        ctx.beginPath();
+        ctx.arc(pos.chamber.x + pos.chamber.w/2, pos.chamber.y + pos.chamber.h - 30, 25, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font='10px Arial'; ctx.fillText("蔬菜", pos.chamber.x + pos.chamber.w/2, pos.chamber.y + pos.chamber.h - 25);
+
+        // Condenser
+        drawBox(pos.condenser, '#34495e', "凝結器");
+        // Internal coil visualization
+        ctx.strokeStyle = '#3498db';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        for(let i=0; i<4; i++) {
+            let y = pos.condenser.y + 30 + i*25;
+            ctx.moveTo(pos.condenser.x + 10, y);
+            ctx.lineTo(pos.condenser.x + pos.condenser.w - 10, y);
+        }
+        ctx.stroke();
+
+        // Chiller
+        drawBox(pos.chiller, '#2980b9', "滷水機組");
+        ctx.fillStyle = '#fff'; ctx.font='12px Arial'; 
+        ctx.fillText("製冷循環", pos.chiller.x + pos.chiller.w/2, pos.chiller.y + pos.chiller.h/2);
+
+        // Pump
+        drawScrewPump(pos.pump.x, pos.pump.y, pos.pump.w, pos.pump.h);
+        // Pump label done inside function
+
+        // 3. Animate Brine Flow
+        brineParticles.forEach(p => {
+            p.pathOffset += 0.01;
+            if(p.pathOffset > 1) p.pathOffset = 0;
+            
+            // Simple logic: 0-0.5 Supply (Down/Left), 0.5-1 Return (Right/Up)
+            let bx, by, color;
+            if(p.pathOffset < 0.5) {
+                // Flowing Chiller -> Condenser
+                color = '#00d2ff'; // Cold
+                // Interpolate path roughly
+                let t = p.pathOffset * 2; 
+                // Just vertical movement for simplicity
+                bx = pos.chiller.x + 20;
+                by = (pos.chiller.y + pos.chiller.h) + t * ((pos.condenser.y+50) - (pos.chiller.y + pos.chiller.h));
+                // Then horizontal enter condenser... simplified visual
+                if(t > 0.8) {
+                   bx = (pos.chiller.x + 20) - (t-0.8)*5 * ((pos.chiller.x + 20) - (pos.condenser.x + pos.condenser.w));
+                   by = pos.condenser.y + 50;
+                }
+            } else {
+                // Flowing Condenser -> Chiller
+                color = '#ff6b6b'; // Warm
+                let t = (p.pathOffset - 0.5) * 2;
+                bx = pos.chiller.x + 100;
+                by = (pos.condenser.y + 100) - t * ((pos.condenser.y+100) - (pos.chiller.y + pos.chiller.h));
+            }
+            
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(bx, by, 4, 0, Math.PI*2);
+            ctx.fill();
+        });
+
+        // 4. Animate Air/Vapor Flow
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        particles.forEach(p => {
+            // Logic for movement
+            const speed = 2;
+            
+            // Stage 0: Inside Chamber (Random evaporation)
+            if(p.stage === 0) {
+                p.y -= 0.5; // Rise
+                p.x += (Math.random()-0.5);
+                if(p.y < pos.chamber.y + pos.chamber.h) {
+                    p.stage = 1; // Enter pipe
+                }
+                // Respawn if stuck
+                if(p.y < pos.chamber.y) p.y = pos.chamber.y + pos.chamber.h;
+            }
+            
+            // Stage 1: Chamber -> Condenser
+            else if(p.stage === 1) {
+                // Move towards condenser top
+                let targetX = pos.condenser.x + pos.condenser.w/2;
+                let targetY = pos.condenser.y;
+                
+                let dx = targetX - p.x;
+                let dy = targetY - p.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                
+                if(dist < 5) p.stage = 2;
+                else {
+                    p.x += (dx/dist)*speed;
+                    p.y += (dy/dist)*speed;
+                }
+            }
+
+            // Stage 2: Inside Condenser (Some disappear = condensed)
+            else if(p.stage === 2) {
+                 // Move down through coil
+                 p.y += 1;
+                 // Wiggle
+                 p.x += Math.sin(time*0.1 + p.offset) * 2;
+                 
+                 // Chance to condense (disappear)
+                 if(Math.random() < 0.02) {
+                     // Reset to chamber
+                     p.stage = 0;
+                     p.x = pos.chamber.x + Math.random()*pos.chamber.w;
+                     p.y = pos.chamber.y + pos.chamber.h - 20;
+                 }
+
+                 if(p.y > pos.condenser.y + pos.condenser.h - 20) {
+                     p.stage = 3; // Go to Pump
+                     // align to pipe exit
+                     p.x = pos.condenser.x + pos.condenser.w;
+                     p.y = pos.condenser.y + 30;
+                 }
+            }
+
+            // Stage 3: Pipe -> Pump Inlet (Right side)
+            else if (p.stage === 3) {
+                let targetX = pos.pump.x + pos.pump.w - 10; // Pump inlet
+                let targetY = pos.pump.y + 40;
+                
+                let dx = targetX - p.x;
+                let dy = targetY - p.y;
+                
+                // Simple pathing: go right then down
+                if (p.x < targetX) p.x += speed;
+                else if (p.y < targetY) p.y += speed;
+                
+                if (Math.abs(p.x - targetX) < 5 && Math.abs(p.y - targetY) < 5) {
+                    p.stage = 4;
+                }
+            }
+
+            // Stage 4: Inside Pump (Right to Left compression)
+            else if (p.stage === 4) {
+                // Move left
+                p.x -= speed; 
+                // Compress Y (visualize compression)
+                let centerPumpY = pos.pump.y + pos.pump.h/2;
+                let distY = p.y - centerPumpY;
+                p.y = centerPumpY + distY * 0.98; // Squeeze towards center
+
+                if (p.x < pos.pump.x + 10) {
+                    p.stage = 5; // Exhaust
+                }
+            }
+
+            // Stage 5: Exhaust
+            else if (p.stage === 5) {
+                p.x -= speed;
+                p.alpha = (p.alpha || 1) - 0.05; // Fade out
+                if (p.x < pos.pump.x - 50) {
+                     // Reset
+                     p.stage = 0;
+                     p.x = pos.chamber.x + Math.random()*pos.chamber.w;
+                     p.y = pos.chamber.y + pos.chamber.h - 20;
+                     p.alpha = 1;
+                }
+            }
+
+            // Draw
+            ctx.globalAlpha = p.alpha || 1;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 3, 0, Math.PI*2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        });
+
+        requestAnimationFrame(animate);
+    }
+    animate();
+
+    // Interactive Tooltips
+    canvas.addEventListener('mousemove', function(e) {
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) * (width / rect.width); // mapped to internal coords
+        const y = (e.clientY - rect.top) * (height / rect.height);
+
+        let hit = null;
+        let text = "";
+
+        // Simple hit testing
+        if(x > pos.chamber.x && x < pos.chamber.x+pos.chamber.w && y > pos.chamber.y && y < pos.chamber.y+pos.chamber.h) {
+            text = "【真空預冷槽】<br>放置蔬菜，利用真空環境使水分低溫沸騰，帶走熱量。";
+        } else if (x > pos.condenser.x && x < pos.condenser.x+pos.condenser.w && y > pos.condenser.y && y < pos.condenser.y+pos.condenser.h) {
+            text = "【滷水凝結器 (冷阱)】<br>捕捉水汽，使其凝結成水。<br>大幅減少進入泵浦的氣體體積，並防止水分乳化泵油(雖此為乾式泵，但凝結水仍能提升效率)。";
+        } else if (x > pos.pump.x && x < pos.pump.x+pos.pump.w && y > pos.pump.y && y < pos.pump.y+pos.pump.h) {
+            text = "【乾式螺旋真空泵】<br>利用雙螺桿由大螺距(右)漸變為小螺距(左)，<br>將吸入的氣體物理壓縮並排至大氣。<br>無油設計，適合食品製程。";
+        } else if (x > pos.chiller.x && x < pos.chiller.x+pos.chiller.w && y > pos.chiller.y && y < pos.chiller.y+pos.chiller.h) {
+            text = "【滷水機組】<br>製冷單元，製造低溫滷水(乙二醇溶液等)，<br>循環供給凝結器使用。";
+        }
+
+        if(text) {
+            tooltip.style.display = 'block';
+            tooltip.style.left = (e.clientX - rect.left + 15) + 'px';
+            tooltip.style.top = (e.clientY - rect.top + 15) + 'px';
+            tooltip.innerHTML = text;
+        } else {
+            tooltip.style.display = 'none';
+        }
+    });
+
+    /* --- 2. Calculator Logic --- */
+    function calculate() {
+        const m = parseFloat(document.getElementById('weight').value);
+        const t1 = parseFloat(document.getElementById('tempStart').value);
+        const t2 = parseFloat(document.getElementById('tempEnd').value);
+
+        if(isNaN(m) || isNaN(t1) || isNaN(t2)) {
+            alert("請輸入正確的數值");
+            return;
+        }
+
+        const deltaT = t1 - t2;
+        // Constants for leafy vegetables (approx)
+        const specificHeat = 0.95; // kcal/kg°C
+        const latentHeat = 580; // kcal/kg (heat of vaporization)
+
+        const totalHeatKcal = m * specificHeat * deltaT;
+        const waterEvapKg = totalHeatKcal / latentHeat;
+        const weightLossPct = (waterEvapKg / m) * 100;
+
+        document.getElementById('heatLoad').innerText = totalHeatKcal.toLocaleString(undefined, {maximumFractionDigits:0}) + " kcal";
+        document.getElementById('waterLoss').innerText = waterEvapKg.toLocaleString(undefined, {maximumFractionDigits:2}) + " kg";
+        document.getElementById('weightLossPct').innerText = weightLossPct.toLocaleString(undefined, {maximumFractionDigits:2}) + " %";
+
+        document.getElementById('resultBox').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
